@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Input Report</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { font-family: 'Aparajita', serif; margin: 0; padding: 10px; background-color: #f0f4f8; }
+        h1 { font-size: 18pt; color: #1a5276; text-transform: uppercase; margin: 5px 0; }
+        h2 { font-size: 14pt; color: #d35400; border-bottom: 1px solid #d35400; display: inline-block; padding-bottom: 2px; }
+        .card { background: white; padding: 15px; border-radius: 6px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); margin-bottom: 15px; }
+        .hidden { display: none !important; }
+        input, select, button { font-family: 'Aparajita', serif; outline: none; }
+        .input-group-container { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; }
+        .input-box { display: flex; flex-direction: column; border: 1px solid #ccc; background: #fdfefe; border-radius: 4px; min-width: 160px; padding: 5px; }
+        .input-box label { font-size: 10pt; font-weight: bold; color: #2c3e50; border-bottom: 1px solid #eee; margin-bottom: 5px; }
+        .input-box input, .input-box select { padding: 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 12pt; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        .btn { padding: 10px 25px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; font-size: 12pt; display: inline-flex; align-items: center; gap: 8px; transition: 0.2s; }
+        .btn-search { background-color: #2980b9; color: white; }
+        .btn-reset { background-color: #95a5a6; color: white; }
+        .btn-save { background-color: #27ae60; color: white; }
+        .btn-cancel { background-color: #e74c3c; color: white; }
+        .btn-back { background-color: #7f8c8d; color: white; }
+        .btn-summary { background-color: #f39c12; color: white; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; background: white; }
+        th, td { border: 1px solid #ccc; padding: 10px; text-align: center; font-size: 12pt; }
+        th { background-color: #2c3e50; color: white; }
+        .sq-wrapper { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+        .sq-box { display: inline-flex; flex-direction: column; border: 1px solid #aaa; min-width: 45px; }
+        .sq-size { background: #f2f2f2; font-weight: bold; padding: 2px; font-size: 10pt; border-bottom: 1px solid #aaa; }
+        .sq-qty { padding: 2px; color: #2980b9; font-weight: bold; background: #fff; }
+        #overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 3000; display: none; align-items: center; justify-content: center; }
+        .dialog-card { background: white; padding: 25px; border-radius: 8px; width: 330px; text-align: center; border-top: 6px solid #2980b9; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .dialog-input { width: 100%; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 4px; font-size: 12pt; box-sizing: border-box; }
+    </style>
+</head>
+<body>
+
+<div id="overlay">
+    <div class="dialog-card">
+        <h3 id="dialogTitle">Security</h3>
+        <p id="dialogMsg"></p>
+        <div id="authInputs" class="hidden">
+            <input type="text" id="adminName" class="dialog-input" placeholder="Admin Name">
+            <input type="password" id="adminPass" class="dialog-input" placeholder="Password">
+            <p style="color:blue; cursor:pointer; font-size:10pt; text-decoration:underline;" onclick="showForgetUI()">Forget Password?</p>
+        </div>
+        <div id="forgetInputs" class="hidden">
+            <input type="text" id="recoveryName" class="dialog-input" placeholder="Registered Admin Name">
+            <input type="password" id="newPass" class="dialog-input" placeholder="New Password">
+        </div>
+        <div style="display:flex; justify-content:center; gap:10px; margin-top:20px;">
+            <button class="btn btn-back" onclick="closeDialog()">Cancel</button>
+            <button class="btn btn-save" id="dialogConfirmBtn">Confirm</button>
+        </div>
+    </div>
+</div>
+
+<div id="page1">
+    <div class="card">
+        <h1>Flamingo Fashion Ltd</h1>
+        <div style="display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px;">
+            <div class="input-box"><label>Order / Oracle Search</label><input type="text" id="searchInput" placeholder="Search..." onkeypress="if(event.key==='Enter') searchData()"></div>
+            <button class="btn btn-search" onclick="searchData()">Search</button>
+            <button class="btn btn-reset" onclick="resetSearch()">Reset</button>
+        </div>
+    </div>
+    <div class="card">
+        <h2>Master Data List</h2>
+        <div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Order/Oracle</th><th>Unit</th><th>Line</th><th>Size & Qty</th><th>Total</th><th>Action</th></tr></thead><tbody id="masterTableBody"></tbody></table></div>
+    </div>
+</div>
+
+<div id="page2" class="hidden">
+    <div class="card">
+        <h1 id="entryTitle">Data Entry Page</h1>
+        <div class="input-group-container">
+            <input type="hidden" id="editIndex" value="-1">
+            <div class="input-box"><label>Entry Date:</label><input type="date" id="entryDate"></div>
+            <div class="input-box"><label>Order No:</label><input type="text" id="orderNo"></div>
+            <div class="input-box"><label>Oracle No:</label><input type="text" id="oracleNo"></div>
+            <div class="input-box"><label>Select Unit:</label><select id="unitNo"><option value="">--Select--</option><option value="Unit-01">Unit-01</option><option value="Unit-02">Unit-02</option><option value="Unit-03">Unit-03</option><option value="Unit-04">Unit-04</option><option value="Unit-05">Unit-05</option></select></div>
+            <div class="input-box"><label>Line No:</label><input type="text" id="lineNo"></div>
+            <div class="input-box"><label>Style Name:</label><input type="text" id="styleName"></div>
+            <div class="input-box"><label>Color Name:</label><input type="text" id="color"></div>
+            <div class="input-box"><label>Country Name:</label><input type="text" id="countryName"></div>
+        </div>
+        <div class="card">
+            <h3>Size Input</h3><button class="btn btn-search" style="padding:5px 12px; font-size:11pt;" onclick="addSizeRow()">+ Add Box</button>
+            <div id="sizeInputs" style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px;"></div>
+        </div>
+        <div style="display: flex; gap: 12px; margin-top: 15px;">
+            <button class="btn btn-save" onclick="executeSave()"><i class="fas fa-save"></i> Save</button>
+            <button id="cancelBtn" class="btn btn-cancel hidden" onclick="cancelEdit()"><i class="fas fa-times"></i> Cancel Edit</button>
+            <button class="btn btn-summary" onclick="showSummaryPage()"><i class="fas fa-file-alt"></i> Summary</button>
+            <button class="btn btn-back" onclick="goBack()"><i class="fas fa-home"></i> Home</button>
+        </div>
+    </div>
+    <div class="card"><h2>History List (Matching Order)</h2><div style="overflow-x:auto;"><table><thead><tr><th>Date</th><th>Unit</th><th>Line</th><th>Size & Qty</th><th>Total</th><th>Action</th></tr></thead><tbody id="filteredTableBody"></tbody></table></div></div>
+</div>
+
+<div id="page3" class="hidden">
+    <div class="card">
+        <h1>Summary Report</h1>
+        <div style="display: flex; flex-wrap: wrap; gap: 15px; align-items: center; justify-content: center; background: #ebf5fb; padding: 15px; border-radius: 6px;">
+            <div class="input-box"><label>Unit Wise:</label><select id="sumUnit" onchange="generateSummaryData()"><option value="All">All Units</option><option value="Unit-01">Unit-01</option><option value="Unit-02">Unit-02</option><option value="Unit-03">Unit-03</option><option value="Unit-04">Unit-04</option><option value="Unit-05">Unit-05</option></select></div>
+            <div class="input-box"><label>Line Wise:</label><select id="sumLine" onchange="generateSummaryData()"><option value="All">All Lines</option></select></div>
+            <div style="display: flex; gap: 10px; font-weight: bold;">
+                <label><input type="radio" name="viewType" value="size" onchange="toggleView()"> Size</label>
+                <label><input type="radio" name="viewType" value="line" onchange="toggleView()"> Line</label>
+                <label><input type="radio" name="viewType" value="both" checked onchange="toggleView()"> Both</label>
+            </div>
+            <button class="btn btn-reset" onclick="refreshSummary()"><i class="fas fa-sync-alt"></i> Refresh</button>
+            <button class="btn btn-search" onclick="window.print()"><i class="fas fa-print"></i> Print</button>
+            <button class="btn btn-back" onclick="goBackToEntry()">Back</button>
+        </div>
+    </div>
+    <div id="printArea">
+        <div style="text-align:center;"><h1>Flamingo Fashion Ltd</h1><p>Summary Report - <span id="sumOrderTitle"></span></p></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 15px;">
+            <div id="sizeBox" class="card" style="flex:1; min-width:320px; border:2px solid #e67e22; background:#fdf2e9;">
+                <div style="font-size:16pt; font-weight:bold; text-align:center; color:#d35400; border-bottom:2px solid;">Size Wise Summary</div>
+                <div id="sizeContent" class="sq-wrapper" style="margin-top:10px;"></div>
+                <div id="sizeTotalLabel" style="text-align:right; font-weight:bold; margin-top:10px;"></div>
+            </div>
+            <div id="lineBox" class="card" style="flex:1; min-width:320px; border:2px solid #8e44ad; background:#f5eef8;">
+                <div style="font-size:16pt; font-weight:bold; text-align:center; color:#8e44ad; border-bottom:2px solid;">Line Wise Summary</div>
+                <div id="lineContent" style="margin-top:10px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbysZSm-NQDnk-Ez6cfvnmWivfNdlq5mIVZBta7ONF30CPOYD07oI0pQ_Zh6RomWpb0/exec";
+    let db = JSON.parse(localStorage.getItem('myGarmentData')) || [];
+    let unitSecurity = JSON.parse(localStorage.getItem('unitSecurity')) || {};
+    let activeIdx = -1, pendingAction = null, currentUnit = "";
+
+    function showDialog(title, msg, type, callback) {
+        document.getElementById('dialogTitle').innerText = title;
+        document.getElementById('dialogMsg').innerText = msg;
+        document.getElementById('authInputs').classList.add('hidden');
+        document.getElementById('forgetInputs').classList.add('hidden');
+        if(type === 'auth') document.getElementById('authInputs').classList.remove('hidden');
+        if(type === 'forget') document.getElementById('forgetInputs').classList.remove('hidden');
+        document.getElementById('overlay').style.display = 'flex';
+        document.getElementById('dialogConfirmBtn').onclick = callback;
+    }
+    function closeDialog() { document.getElementById('overlay').style.display = 'none'; }
+    function showForgetUI() { showDialog("Reset Pass", `Enter Admin Name for ${currentUnit}`, "forget", resetPassword); }
+    function resetPassword() {
+        const rName = document.getElementById('recoveryName').value;
+        const nPass = document.getElementById('newPass').value;
+        if(unitSecurity[currentUnit] && unitSecurity[currentUnit].name === rName) {
+            unitSecurity[currentUnit].pass = nPass; localStorage.setItem('unitSecurity', JSON.stringify(unitSecurity));
+            showDialog("Success", "Updated!", "msg", closeDialog);
+        } else { showDialog("Error", "Name Mismatch!", "msg", closeDialog); }
+    }
+    function requestAction(idx, action) {
+        activeIdx = idx; pendingAction = action; currentUnit = db[idx].unit;
+        showDialog("Security", `Enter Password for ${currentUnit}`, "auth", verifySecurity);
+    }
+    function verifySecurity() {
+        const n = document.getElementById('adminName').value; const p = document.getElementById('adminPass').value;
+        if(!unitSecurity[currentUnit]) { if(n && p) { unitSecurity[currentUnit] = {name:n, pass:p}; localStorage.setItem('unitSecurity', JSON.stringify(unitSecurity)); proceed(); } }
+        else if(p === unitSecurity[currentUnit].pass) { proceed(); } 
+        else { showDialog("Error", "Incorrect Password!", "msg", closeDialog); }
+    }
+    function proceed() {
+        if(pendingAction==='delete') { syncToSheet(db[activeIdx], "delete"); db.splice(activeIdx,1); localStorage.setItem('myGarmentData', JSON.stringify(db)); renderMasterTable(); closeDialog(); }
+        else if(pendingAction==='edit') {
+            const i = db[activeIdx]; document.getElementById('editIndex').value = activeIdx;
+            document.getElementById('entryTitle').innerText = "Editing Mode";
+            document.getElementById('cancelBtn').classList.remove('hidden');
+            ['unitNo', 'lineNo', 'styleName', 'orderNo', 'oracleNo', 'entryDate', 'color', 'countryName'].forEach(id => {
+                let key = id === 'styleName' ? 'style' : id.replace('No','No').replace('entryDate','date');
+                if(i[key]) document.getElementById(id).value = i[key];
+            });
+            document.getElementById('sizeInputs').innerHTML=''; i.details.forEach(d => addSizeRow(d.s, d.q));
+            closeDialog();
+        }
+    }
+    function searchData() {
+        const query = document.getElementById('searchInput').value.trim();
+        if(!query) return;
+        document.getElementById('page1').classList.add('hidden');
+        document.getElementById('page2').classList.remove('hidden');
+        const lastEntry = db.filter(i => i.orderNo === query || i.oracleNo === query).pop();
+        cancelEdit(); document.getElementById('orderNo').value = query;
+        if(lastEntry) {
+            document.getElementById('oracleNo').value = lastEntry.oracleNo;
+            document.getElementById('styleName').value = lastEntry.style;
+            document.getElementById('color').value = lastEntry.color;
+            document.getElementById('countryName').value = lastEntry.country;
+            document.getElementById('unitNo').value = lastEntry.unit;
+            document.getElementById('sizeInputs').innerHTML = '';
+            lastEntry.details.forEach(d => addSizeRow(d.s, '')); 
+        } else { addSizeRow(); }
+        renderFilteredTable(query);
+    }
+    function addSizeRow(s='', q='') {
+        const div = document.createElement('div');
+        div.className = "input-box"; div.style.minWidth = "80px";
+        div.innerHTML = `<input type="text" class="size-val" style="width:60px; text-align:center;" placeholder="Size" value="${s}">
+            <input type="number" class="qty-val" style="width:60px; text-align:center;" placeholder="Qty" value="${q}">
+            <span style="color:red; cursor:pointer; font-weight:bold; margin-top:5px; text-align:center;" onclick="confirmRemoveSize(this)">X</span>`;
+        document.getElementById('sizeInputs').appendChild(div);
+    }
+    function confirmRemoveSize(el) { showDialog("Confirm", "Remove box?", "msg", () => { el.parentElement.remove(); closeDialog(); }); }
+    function executeSave() {
+        const idx = parseInt(document.getElementById('editIndex').value);
+        const data = {
+            date: document.getElementById('entryDate').value || new Date().toISOString().split('T')[0],
+            orderNo: document.getElementById('orderNo').value, oracleNo: document.getElementById('oracleNo').value,
+            style: document.getElementById('styleName').value, unit: document.getElementById('unitNo').value,
+            color: document.getElementById('color').value, country: document.getElementById('countryName').value,
+            line: document.getElementById('lineNo').value, details: [], total: 0
+        };
+        document.querySelectorAll('#sizeInputs .input-box').forEach(row => {
+            const s = row.querySelector('.size-val').value, q = parseInt(row.querySelector('.qty-val').value) || 0;
+            if(s && q > 0) { data.details.push({s, q}); data.total += q; }
+        });
+        if(idx === -1) db.push(data); else db[idx] = data;
+        localStorage.setItem('myGarmentData', JSON.stringify(db));
+        syncToSheet(data, "save");
+        showDialog("Success", "Saved Successfully!", "msg", () => {
+            const currentSizes = data.details.map(d => d.s);
+            cancelEdit(); document.getElementById('orderNo').value = data.orderNo;
+            document.getElementById('oracleNo').value = data.oracleNo;
+            document.getElementById('styleName').value = data.style;
+            document.getElementById('color').value = data.color;
+            document.getElementById('countryName').value = data.country;
+            document.getElementById('sizeInputs').innerHTML = '';
+            currentSizes.forEach(sz => addSizeRow(sz, ''));
+            renderFilteredTable(data.orderNo); closeDialog();
+        });
+    }
+    function generateSummaryData() {
+        const u = document.getElementById('sumUnit').value, l = document.getElementById('sumLine').value, o = document.getElementById('orderNo').value;
+        let total = 0, sizeSum = {}, lineSum = {}, lines = new Set();
+        db.forEach(i => {
+            if(i.orderNo === o || i.oracleNo === o) {
+                lines.add(i.line);
+                if((u === "All" || i.unit === u) && (l === "All" || i.line === l)) {
+                    total += i.total;
+                    if(!lineSum[i.line]) lineSum[i.line] = { sT: {}, total: 0 };
+                    lineSum[i.line].total += i.total;
+                    i.details.forEach(d => { sizeSum[d.s] = (sizeSum[d.s] || 0) + d.q; lineSum[i.line].sT[d.s] = (lineSum[i.line].sT[d.s] || 0) + d.q; });
+                }
+            }
+        });
+        const lineSelect = document.getElementById('sumLine');
+        if(lineSelect.options.length <= 1) lines.forEach(line => lineSelect.add(new Option(line, line)));
+        let sH = ''; for(let s in sizeSum) sH += `<div class="sq-box"><div class="sq-size">${s}</div><div class="sq-qty">${sizeSum[s]}</div></div>`;
+        document.getElementById('sizeContent').innerHTML = sH || 'No Matching Data';
+        document.getElementById('sizeTotalLabel').innerText = `Total: ${total}`;
+        let lH = ''; for(let line in lineSum) {
+            lH += `<div style="margin-bottom:10px; border-bottom:1px dashed #ccc; padding-bottom:5px;"><b>Line: ${line} (Total: ${lineSum[line].total})</b><div class="sq-wrapper">`;
+            for(let s in lineSum[line].sT) lH += `<div class="sq-box"><div class="sq-size">${s}</div><div class="sq-qty">${lineSum[line].sT[s]}</div></div>`;
+            lH += `</div></div>`;
+        }
+        document.getElementById('lineContent').innerHTML = lH || 'No Data Found For This Line';
+    }
+    function renderFilteredTable(query) {
+        const b = document.getElementById('filteredTableBody'); b.innerHTML = '';
+        db.filter(i => i.orderNo === query || i.oracleNo === query).reverse().forEach(i => {
+            const realIdx = db.indexOf(i);
+            b.innerHTML += `<tr><td>${i.date}</td><td>${i.unit}</td><td>${i.line}</td><td>${formatSizeQty(i.details)}</td><td>${i.total}</td><td><i class="fas fa-edit" style="color:orange; cursor:pointer;" onclick="requestAction(${realIdx}, 'edit')"></i><i class="fas fa-trash" style="color:red; cursor:pointer; margin-left:10px;" onclick="requestAction(${realIdx}, 'delete')"></i></td></tr>`;
+        });
+    }
+    function refreshSummary() {
+        document.getElementById('sumUnit').value = "All"; document.getElementById('sumLine').value = "All";
+        const bothRadio = document.querySelector('input[name="viewType"][value="both"]');
+        if (bothRadio) { bothRadio.checked = true; toggleView(); }
+        generateSummaryData();
+    }
+    function cancelEdit() {
+        document.getElementById('editIndex').value = "-1"; document.getElementById('entryTitle').innerText = "Data Entry Page";
+        document.getElementById('cancelBtn').classList.add('hidden'); document.getElementById('sizeInputs').innerHTML = ''; addSizeRow();
+        ['orderNo', 'oracleNo', 'styleName', 'color', 'countryName', 'lineNo'].forEach(id => document.getElementById(id).value = '');
+    }
+    function syncToSheet(data, action) { data.action = action; fetch(SCRIPT_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(data) }); }
+    function renderMasterTable() { const b = document.getElementById('masterTableBody'); b.innerHTML = ''; db.slice().reverse().forEach((i, idx) => { const rIdx = db.length - 1 - idx; b.innerHTML += `<tr><td>${i.date}</td><td>${i.orderNo}</td><td>${i.unit}</td><td>${i.line}</td><td>${formatSizeQty(i.details)}</td><td>${i.total}</td><td><i class="fas fa-edit" style="color:orange; cursor:pointer;" onclick="requestAction(${rIdx}, 'edit')"></i><i class="fas fa-trash" style="color:red; cursor:pointer; margin-left:10px;" onclick="requestAction(${rIdx}, 'delete')"></i></td></tr>`; }); }
+    function formatSizeQty(d) { return d.map(x => x.s + ":" + x.q).join(", "); }
+    function goBack() { document.getElementById('page2').classList.add('hidden'); document.getElementById('page1').classList.remove('hidden'); renderMasterTable(); }
+    function goBackToEntry() { document.getElementById('page3').classList.add('hidden'); document.getElementById('page2').classList.remove('hidden'); }
+    function showSummaryPage() { document.getElementById('page2').classList.add('hidden'); document.getElementById('page3').classList.remove('hidden'); document.getElementById('sumOrderTitle').innerText = document.getElementById('orderNo').value; generateSummaryData(); }
+    function toggleView() { const v = document.querySelector('input[name="viewType"]:checked').value; document.getElementById('sizeBox').classList.toggle('hidden', v === 'line'); document.getElementById('lineBox').classList.toggle('hidden', v === 'size'); }
+    function resetSearch() { document.getElementById('searchInput').value = ''; renderMasterTable(); }
+    window.onload = renderMasterTable;
+</script>
+</body>
+</html>
